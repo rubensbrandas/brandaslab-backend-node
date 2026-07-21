@@ -10,18 +10,23 @@ export async function connectDatabase(config) {
     maxPoolSize: 20,
     minPoolSize: 0,
   })
-  await client.connect()
-  await client.db('admin').command({ ping: 1 })
-  const database = client.db(config.mongodbDatabase)
-  return {
-    client,
-    database,
-    async ping() {
-      await client.db('admin').command({ ping: 1 })
-    },
-    async close() {
-      await client.close()
-    },
+  try {
+    await client.connect()
+    await client.db('admin').command({ ping: 1 })
+    const database = client.db(config.mongodbDatabase)
+    return {
+      client,
+      database,
+      async ping() {
+        await client.db('admin').command({ ping: 1 })
+      },
+      async close() {
+        await client.close()
+      },
+    }
+  } catch (error) {
+    await client.close().catch(() => {})
+    throw error
   }
 }
 

@@ -27,6 +27,22 @@ describe('configuration', () => {
     })).toThrow(/JWT_SECRET/)
   })
 
+  it('uses safe application defaults with only the required production settings', () => {
+    const config = loadConfig({
+      MONGODB_URL: base.MONGODB_URL,
+      JWT_SECRET: base.JWT_SECRET,
+    })
+
+    expect(config.environment).toBe('production')
+    expect(config.port).toBe(3000)
+    expect(config.mongodbDatabase).toBe('genomics_study')
+    expect(config.corsOrigins).toEqual([
+      'https://rubensbrandas.com',
+      'https://www.rubensbrandas.com',
+    ])
+    expect(config.trustProxy).toBe(true)
+  })
+
   it('accepts shared settings from the collector environment', () => {
     const config = loadConfig({
       APP_ENV: 'development',

@@ -1,14 +1,14 @@
 import { z } from 'zod'
 
 const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   MONGODB_URL: z.string().min(1),
   MONGODB_DATABASE: z.string().trim().min(1).default('genomics_study'),
   MONGODB_SERVER_SELECTION_TIMEOUT_MS: z.coerce.number().int().min(100).max(60000).default(10000),
-  CORS_ORIGINS: z.string().default('[]'),
-  TRUST_PROXY: z.string().default('true'),
+  CORS_ORIGINS: z.string().optional(),
+  TRUST_PROXY: z.string().optional(),
   JWT_SECRET: z.string().min(32),
   JWT_EXPIRATION_MINUTES: z.coerce.number().int().min(5).max(10080).default(480),
   JWT_ISSUER: z.string().trim().min(1).default('brandaslab-node-api'),
@@ -19,7 +19,9 @@ const envSchema = z.object({
 
 export function loadConfig(environment = process.env) {
   const values = envSchema.parse(normalizeEnvironment(environment))
-  const corsOrigins = parseOrigins(values.CORS_ORIGINS)
+  const corsOrigins = values.CORS_ORIGINS === undefined
+    ? defaultCorsOrigins(values.NODE_ENV)
+    : parseOrigins(values.CORS_ORIGINS)
   const initialAdminConfigured = Boolean(values.INITIAL_ADMIN_USERNAME || values.INITIAL_ADMIN_PASSWORD)
   if (initialAdminConfigured && !(values.INITIAL_ADMIN_USERNAME && values.INITIAL_ADMIN_PASSWORD)) {
     throw new Error('INITIAL_ADMIN_USERNAME e INITIAL_ADMIN_PASSWORD devem ser configurados juntos')
@@ -32,7 +34,7 @@ export function loadConfig(environment = process.env) {
       throw new Error('INITIAL_ADMIN_PASSWORD de desenvolvimento nao pode ser usada em producao')
     }
     if (corsOrigins.length === 0) {
-      throw new Error('CORS_ORIGINS deve ser configurado em producao')
+      throw new Error('CORS_ORIGINS nao pode ser vazio em producao')
     }
   }
 
@@ -44,7 +46,9 @@ export function loadConfig(environment = process.env) {
     mongodbDatabase: values.MONGODB_DATABASE,
     mongodbServerSelectionTimeoutMs: values.MONGODB_SERVER_SELECTION_TIMEOUT_MS,
     corsOrigins,
-    trustProxy: values.TRUST_PROXY.toLowerCase() === 'true',
+    trustProxy: values.TRUST_PROXY === undefined
+      ? values.NODE_ENV === 'production'
+      : values.TRUST_PROXY.toLowerCase() === 'true',
     jwtSecret: values.JWT_SECRET,
     jwtExpirationMinutes: values.JWT_EXPIRATION_MINUTES,
     jwtIssuer: values.JWT_ISSUER,
@@ -52,6 +56,13 @@ export function loadConfig(environment = process.env) {
     initialAdminUsername: values.INITIAL_ADMIN_USERNAME ?? null,
     initialAdminPassword: values.INITIAL_ADMIN_PASSWORD ?? null,
   })
+}
+
+function defaultCorsOrigins(environment) {
+  if (environment === 'production') {
+    return ['https://rubensbrandas.com', 'https://www.rubensbrandas.com']
+  }
+  return ['http://localhost:5173']
 }
 
 function normalizeEnvironment(environment) {
